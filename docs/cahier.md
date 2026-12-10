@@ -1,71 +1,72 @@
-# Cahier des charges
+# Cahier des charges · Calanques Chaleur
 
 ## La question
 
-Comment le responsable du trading court-terme d'un opérateur de stockage par batterie peut-il décider chaque matin avant 7 h 30 d'engager sa capacité en réserve primaire (FCR) ou de la réserver pour charger lors des épisodes de prix négatifs du lendemain sur le marché Day-Ahead français (zone FR), en prédisant les heures à prix négatifs avec une PR-AUC à maximiser et des probabilités calibrées générant un revenu net journalier supérieur aux stratégies de référence (toujours FCR et persistance) ?
+Sur quelles heures du lendemain le responsable d'exploitation de la chaufferie hybride de Marseille doit-il programmer la bascule vers la chaudière électrique avant 9 h la veille pour capter les prix négatifs Day-Ahead, sans payer l'électricité plus cher que le gaz ?
 
 ## 1. La décision
 
-Le système d'offres automatique, dont répond le responsable trading, arbitre chaque matin avant la clôture des enchères FCR (8 h 00 la veille) pour chaque créneau d'enchère du lendemain : engager la batterie en FCR, ou la garder libre pour se charger à prix négatif. Une batterie engagée en FCR n'est plus disponible pour se charger à la demande.
+Chaque matin avant 9 h 00 CET ($J-1$), pour caler le programme d'appel gaz et l'exploitation avant la clôture du marché Day-Ahead (12 h 00), le responsable d'exploitation décide pour chaque heure $h$ du lendemain ($J$) : **basculer sur la chaudière électrique d'appoint** ($P = 10\text{ MW}$, sous contrat indexé Spot Day-Ahead FR) ou **rester sur la chaudière gaz** (coût marginal de référence $c_{\text{gaz}} = 40\text{ €/MWh}$, fixé avec la direction des opérations).
 
-Pour un actif de référence stylisé (puissance $P = 10\text{ MW}$, capacité $E = 20\text{ MWh}$, rendement aller-retour $\eta = 0,90$), les deux erreurs ont les coûts suivants, calibrés uniquement sur le jeu d'entraînement 2024 :
-- **Garder la batterie libre à tort** (aucune heure négative sur le créneau, Faux Positif) : la rémunération FCR du créneau est perdue, en supposant un gain nul hors prix négatifs :
-  $$C_{\text{FP}} = P \times \text{Prix médian FCR}_{2024} \quad (\text{entre 400 et 600 € par créneau})$$
-- **L'engager en FCR à tort** (au moins une heure négative sur le créneau, Faux Négatif) : on manque la charge rémunérée à prix négatif et la revente lors de la pointe du soir, net de la prime FCR perçue :
-  $$C_{\text{FN}} = E \times \left(\eta \cdot \overline{P}_{\text{soir, 2024}} - \overline{P}_{\text{négatif, 2024}}\right) - C_{\text{FP}} \quad (\text{[À CALCULER SUR 2024] € par créneau})$$
+Les deux erreurs ont des coûts asymétriques, calibrés uniquement sur l'historique 2024 :
+- **Basculer à tort** (heure finalement positive, Faux Positif) : l'électricité revient plus cher que le gaz, soit un surcoût moyen horaire $c_{\text{FP}} = P \times (\overline{P}_{\text{pos}, 2024} - c_{\text{gaz}})$ *(à calculer sur 2024, ordre de grandeur ~200 €/h)*.
+- **Rester au gaz à tort** (heure finalement négative, Faux Négatif) : on manque l'économie du gaz et la rémunération du prix négatif, soit $c_{\text{FN}} = P \times (c_{\text{gaz}} - \overline{P}_{\text{nég}, 2024})$ *(à calculer sur 2024, ordre de grandeur ~550 €/h)*.
 
-La batterie est laissée libre dès que la probabilité prédite d'occurrence d'au moins une heure négative sur le créneau dépasse le seuil de décision bayésien :
-$$p^* = \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}} \quad (\text{[À CALCULER SUR 2024]})$$
+Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c_{\text{FP}}}{c_{\text{FP}} + c_{\text{FN}}}$, validé avec la direction des opérations.
 
 ## 2. La cible
 
-`negatif` = 1 si le prix Day-Ahead de la zone France pour l'heure $h$ du jour $J$ est strictement inférieur à $0\text{ €/MWh}$, et 0 sinon.
-Depuis le passage au pas de 15 minutes (1er octobre 2025), le prix horaire est défini comme la moyenne arithmétique de ses quatre quarts d'heure. Un créneau FCR $B$ est considéré comme « négatif » s'il contient au moins une heure négative, avec une probabilité agrégée $\hat{p}_B = 1 - \prod_{h \in B}(1 - \hat{p}_h)$.
+`negatif = 1` si le prix Day-Ahead France (zone FR) de l'heure $h$ du jour $J$ est strictement inférieur à $0\text{ €/MWh}$, et `0` sinon. Depuis le passage au pas de 15 minutes (1er octobre 2025), le prix horaire est défini comme la moyenne arithmétique de ses quatre quarts d'heure.
 
-- **Horizon et disponibilité :** prédite la veille ($J-1$) à 7 h 30, avant la clôture FCR de 8 h 00 ; observée la veille vers 13 h 00, à la publication des résultats du couplage Day-Ahead (postérieure à la décision).
-- **Ce que la cible ne capture pas :** l'amplitude des prix négatifs ($-0,01\text{ €/MWh}$ et $-400\text{ €/MWh}$ comptent identiquement), les opportunités sur les marchés infrajournaliers et d'équilibrage, ainsi qu'un quart d'heure négatif isolé dans une heure globalement positive.
+- **Horizon :** prédite à $J-1$ avant 9 h 00 CET pour les 24 heures de $J$.
+- **Connue quand :** à $J-1$ vers 13 h 00 CET, lors de la publication des résultats du couplage Day-Ahead (donc strictement après la décision).
+- **Ce que la cible ne capture pas :** l'amplitude du prix négatif ($-0,1\text{ €/MWh}$ et $-200\text{ €/MWh}$ comptent identiquement), les heures faiblement positives mais encore inférieures à $c_{\text{gaz}}$, les coûts techniques de démarrage/arrêt de la chaudière, ainsi qu'un quart d'heure négatif isolé dans une heure globalement positive.
 
 ## 3. La métrique
 
-- **Métrique métier (décision) :** revenu net journalier de la batterie (en €/jour) sur le jeu de validation (2025), obtenu en appliquant la règle de décision $\hat{p}_B > p^*$ et les coûts unitaires fixés en section 1.
-- **Seuil d'utilité :** le modèle est jugé utile s'il bat strictement la meilleure des deux règles de référence — « toujours engager en FCR » et « persistance » (ligne 6) — sur le revenu net journalier, tout en atteignant une **PR-AUC > 0,80** sur la prédiction horaire.
-- **Métriques statistiques (calibration) :** Log-loss et Brier score sur les probabilités horaires, ainsi que la PR-AUC (la classe positive représentant ~5 % des heures, l'exactitude est écartée car un classifieur trivial « jamais négatif » atteint 95 % sans valeur économique). La calibration des probabilités est critique car l'optimalité du seuil $p^*$ suppose $\hat{p}_B \approx \mathbb{P}(Y_B = 1)$.
+- **Métrique métier (décision) :** coût attendu par jour $C(t) = c_{\text{FP}} \cdot \text{FP} + c_{\text{FN}} \cdot \text{FN}$ évalué sur la validation (2025) au seuil $t^*$ (avec étude de sensibilité à $\pm 20\,\%$ sur les coûts, et vérification en euros réels aux prix horaires observés de 2025).
+- **Seuil d'utilité :** le modèle est jugé utile s'il bat strictement la meilleure des deux références — « toujours rester au gaz » et « persistance $J-1$ » — sur le coût attendu en validation, avec un taux de bascules opérationnellement raisonnable.
+- **Métriques modèle (suivies en validation) :** PR-AUC (les heures négatives représentant ~5 % des heures, l'exactitude est écartée car « jamais négatif » atteint ~95 % sans aucun gain), Log-loss et Brier score (comparés au modèle constant $\pi(1-\pi)$), ainsi que la courbe de fiabilité pour vérifier la calibration requise par le seuil $t^*$.
 
 ## 4. Les garde-fous
 
-- **Prévention stricte des fuites de données :** chaque variable porte son horodatage de publication ; un test automatisé bloque l'entraînement si une donnée publiée après 7 h 30 la veille ($J-1$) entre dans le modèle. Sont donc exclus : les prix du jour $J$, la consommation et la production réalisées après 7 h 30 la veille, la prévision de consommation $J-1$ d'ENTSO-E (publiée jusqu'à 2 h avant la clôture Day-Ahead) et les prévisions éoliennes/solaires $J-1$ d'ENTSO-E (publiées jusqu'à 18 h 00 la veille).
-- **Données météo et réseau :** utilisation exclusive des prévisions météo émises la veille (`*_previous_day1` d'Open-Meteo) et des données ODRÉ éco2mix *temps réel* disponibles à 7 h 30 (jamais les données *définitives* consolidées a posteriori).
-- **Découpage chronologique strict :** entraînement sur 2024 (incluant l'estimation de $C_{\text{FP}}, C_{\text{FN}}, p^*$ et l'éventuelle recalibration des probabilités), validation sur 2025, et test final sur janvier à novembre 2026 lu une seule fois en fin de projet.
-- **Confidentialité :** aucune donnée personnelle (uniquement des séries nationales agrégées et des prévisions météorologiques).
-- **Gouvernance et repli :** le modèle génère automatiquement les offres chaque matin à 7 h 30. En cas de donnée manquante ou tardive, le système bascule sur la stratégie sûre « toujours FCR ». Chaque exécution est journalisée (horodatage, probabilités prédites, offre transmise). **Signataire :** la responsable des risques de marché, qui valide le seuil $p^*$ et dispose d'un arrêt d'urgence à tout moment.
+- **Aucune fuite temporelle :** chaque variable porte son horodatage de publication ; un test automatisé dans `tests/` bloque l'entraînement si une donnée publiée après 9 h 00 CET à $J-1$ entre dans le modèle. Sont notamment exclus : les prix de $J$, les réalisations consommation/production après 9 h 00 à $J-1$, ainsi que les prévisions officielles $J-1$ d'ENTSO-E publiées en fin de matinée ou à 18 h 00.
+- **Audit des prévisions météo et des données réseau :** utilisation exclusive des prévisions Open-Meteo *Previous Runs* dont l'heure d'initialisation (`init time`) est antérieure à 9 h 00 CET à $J-1$ (`previous_day1`, ou bascule sur `previous_day2` pour toute heure où le run est plus tardif), et des séries ODRÉ éco2mix *temps réel* (jamais les données *définitives* consolidées a posteriori).
+- **Coupe chronologique figée :** entraînement (et estimation de $c_{\text{FP}}, c_{\text{FN}}, t^*$, normalisation et calibration) sur 2024 uniquement ; validation sur 2025 ; jeu de test sur janvier–novembre 2026 scellé jusqu'à l'évaluation finale.
+- **Données personnelles et sécurité opérationnelle :** aucune donnée personnelle (séries nationales agrégées uniquement). Le modèle produit une recommandation horaire ; la validation finale reste humaine (le responsable d'exploitation peut forcer le maintien au gaz à tout moment, notamment en cas de panne de donnée ou de contrainte réseau). **Signataire :** la directrice des opérations de Calanques Chaleur, qui valide les coûts $c_{\text{FP}}, c_{\text{FN}}$ et dispose d'un droit d'arrêt immédiat.
 
 ## 5. Les données
 
-- **Prix Day-Ahead France :** [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) (API REST, jeton gratuit ; usage académique sans republication). *Plan B public :* [SMARD](https://www.smard.de/en/downloadcenter/download-market-data) (Bundesnetzagentur, zone FR, licence CC BY 4.0).
-- **Consommation et production par filière :** RTE, données éco2mix nationales temps réel (consommation, nucléaire, éolien, solaire, hydraulique, soldes d'échanges) via [ODRÉ](https://odre.opendatasoft.com) (Licence Ouverte Etalab), filtrées à leur disponibilité avant 7 h 30 à $J-1$.
-- **Météo prévue la veille :** [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api), variables `*_previous_day1` (rayonnement solaire, vent à 100 m, température) sur une grille de points représentatifs des parcs éoliens/solaires français et frontaliers (Allemagne, Espagne). Disponible depuis janvier 2024 sous licence CC BY 4.0.
-- **Prix FCR :** résultats des enchères de la coopération FCR sur [regelleistung.net](https://www.regelleistung.net) (ou ENTSO-E *Balancing*), utilisés uniquement pour calibrer $C_{\text{FP}}$ et évaluer la métrique métier.
-- **Période et volumétrie :** du 1er janvier 2024 au 30 novembre 2026 (~25 500 heures normalisées en UTC pour gérer les changements d'heure), comptant plus de 1 250 heures négatives (352 en 2024, 513 en 2025, 407 au premier semestre 2026 selon RTE).
-- **Limites et trous identifiés :** absence d'archive `previous_day1` sur Open-Meteo avant janvier 2024 (limitant l'historique à 3 ans) ; transition au pas 15 minutes le 1er octobre 2025 nécessitant une agrégation horaire homogène ; valeurs manquantes ponctuelles sur l'API ENTSO-E à quantifier lors de l'EDA ; modélisation simplifiée du vieillissement et des contraintes physiques de la batterie.
+- **Prix Day-Ahead France :** [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) (API REST gratuite, usage académique sans republication). *Plan B public :* [SMARD](https://www.smard.de/en/downloadcenter/download-market-data) (Bundesnetzagentur, zone FR, licence CC BY 4.0).
+- **Consommation et production par filière :** RTE éco2mix national temps réel via [ODRÉ](https://odre.opendatasoft.com) (Licence Ouverte Etalab 2.0), filtré avant 9 h 00 CET à $J-1$.
+- **Météo prévue la veille :** [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) (licence CC BY 4.0) : rayonnement solaire, vent à 100 m et température sur une grille représentative en France, Allemagne et Espagne.
+- **Période et volumétrie :** 1er janvier 2024 au 30 novembre 2026 (~25 500 lignes horaires normalisées en UTC), incluant plus de 1 250 heures négatives (352 en 2024, 513 en 2025, 407 au S1 2026 selon RTE).
+- **Ce qui manque :** absence d'archive *Previous Runs* sur Open-Meteo avant janvier 2024 (un seul cycle annuel complet en entraînement) ; pas d'historique détaillé des indisponibilités nucléaires publiées heure par heure avant 9 h 00 ; valeurs manquantes ponctuelles sur l'API ENTSO-E à quantifier en EDA ; évolution réglementaire du pas de marché (15 min depuis le 1er octobre 2025) nécessitant une agrégation horaire homogène.
 
 ## 6. Le plan
 
-Au 10/12/2026 notre plan prend la forme suivante :
+- **Modèles :**
+  - **Naïf :** « toujours rester au gaz » et persistance $J-1$ (basculer à l'heure $h$ si elle était négative à $J-1$, information connue depuis $J-2$ à 13 h 00).
+  - **Meilleur (Jalon 2) :** régression logistique régularisée (L2, implémentée *from scratch* puis scikit-learn), calibrée, avec seuil bayésien $t^*$ et ablation pré-enregistrée.
+  - **Lourd (Soutenance finale) :** **LightGBM** calibré (et, en extension si la complexité paie, comparaison avec un modèle séquentiel multi-horizon ou une prédiction directe du prix horaire).
+- **Jalons :**
+  - **Avant le 15 déc. 2026 (Jalon 1) :** cahier des charges validé, dépôt initialisé, e-mail envoyé.
+  - **29 janv. 2027 (Jalon 2) :** pipeline reproductible (`make reproduce` + CI verte), EDA sans fuite, modèle naïf + régression logistique, note `BASELINE.md` et étude d'ablation pré-enregistrée.
+  - **Veille de la soutenance (11–12 fév. 2027) :** modèle lourd (LightGBM), audit final sur le jeu de test 2026 scellé, `DECISIONS.md`, `AI_APPENDIX.md` et présentation.
+- **Rôles (en rotation à chaque jalon) :**
+  - Jalon 1 : *[Membre A]* Données, *[Membre B]* Modèle, *[Membre C]* Revue.
+  - Jalon 2 : *[Membre B]* Données, *[Membre C]* Modèle, *[Membre A]* Revue.
+  - Final : *[Membre C]* Données, *[Membre A]* Modèle, *[Membre B]* Revue.
 
-- **Naïf :** double référence — stratégie « toujours FCR » et modèle de persistance (un créneau de $J$ est libéré si le même créneau à $J-1$ a enregistré au moins une heure négative, information connue depuis la veille à 13 h 00).
-- **Meilleur (Machine Learning tabulaire) :** régression logistique régularisée (L2) et **LightGBM** calibré (*isotonic* ou *Platt scaling* sur 2024), exploitant les variables calendaires, la charge résiduelle prévue via la météo `previous_day1` (France et voisins) et les prix décalés, seuillés à $p^*$.
-- **Lourd (Deep Learning) :** architecture séquentielle **GRU** ou **MLP résiduel multi-horizon** prenant conjointement l'historique récent et le profil météo prévu des 24 heures du lendemain pour prédire simultanément le vecteur des 24 probabilités horaires (capturant les corrélations intra-journalières entre heures consécutives).
+## Qui nous sommes
 
-## 7. Le personna
+### La persona
 
-**L'entreprise incarnée Calanques Storage (équipe Quant & Data Science) :**
-Nous incarnons l'équipe *Quantitative & Data Science* de **Calanques Storage**, un opérateur et agrégateur indépendant de systèmes de stockage par batterie (BESS) en France métropolitaine, exploitant un portefeuille d'actifs lithium-ion (LFP) raccordés au réseau de transport RTE (modélisé ici à travers une unité standard de $10\text{ MW} / 20\text{ MWh}$, rendement aller-retour $\eta = 88\,\%$).
-Jusqu'en 2023, la stratégie historique de Calanques Storage consistait à allouer 100 % de sa capacité à la réserve primaire (FCR), qui assurait une rente stable. Mais l'arrivée massive de nouvelles batteries sur le réseau français entre 2024 et 2026 a comprimé les prix de la FCR, tandis que l'essor du photovoltaïque en France et les exports renouvelables allemands et espagnols ont multiplié les épisodes de prix négatifs sur le marché *Day-Ahead* (accentués par le passage au pas 15 minutes en octobre 2025). L'entreprise cherche donc à basculer vers un arbitrage dynamique quotidien entre sécurité FCR et captation des prix négatifs.
+**Calanques Chaleur (équipe Data interne)** — exploitant fictif d'un réseau de chaleur urbain à Marseille disposant d'une chaufferie hybride (chaudière gaz principale + chaudière électrique d'appoint de 10 MW sous contrat indexé Spot Day-Ahead FR).
+- **Interlocuteur opérationnel :** le responsable d'exploitation de la chaufferie.
+- **Signataire :** la directrice des opérations (valide les coûts, le seuil $t^*$ et les garde-fous).
 
-**Demande interne (contrepartie opérationnelle)  Le Desk Trading Court-Terme :**
-La demande interne vient du **responsable du trading court-terme** (Thomas) et son équipe d'opérateurs algorithmiques, qui pilotent les automates d'enchères sur les plateformes de la coopération FCR (*regelleistung.net* / RTE) et sur EPEX SPOT. Aujourd'hui, le desk arbitre manuellement vers 7 h 15 chaque matin en croisant des bulletins météo et son intuition pour décider s'il retire une tranche de capacité de l'enchère FCR de 8 h 00, une méthode non reproductible qui génère soit des manques à gagner lors des épisodes négatifs non anticipés, soit des pertes sèches de primes FCR. Le desk demande un outil automatisé, explicable et intégré à son pipeline pré-enchères à 7 h 30.
-
-## 8. Les vraies personnes
+### Les vraies personnes
 
 Florent : étudiant ingénieur en dernière année à Centrale Méditerranée, en DDEFi, option Data. Il souhaite s'orienter vers un poste de Data Scientist ou d'ingénieur de recherche en IA, avec éventuellement la possibilité de poursuivre en thèse. Il aime le rugby, les jeux vidéo et les projets personnels autour de l'IA.
 
