@@ -6,52 +6,54 @@ Sur quelles heures du lendemain le responsable d'exploitation de la chaufferie h
 
 ## 1. La décision
 
-Chaque matin avant 9 h 00 CET ($J-1$), pour caler le programme d'appel gaz et l'exploitation avant la clôture du marché Day-Ahead (12 h 00), le responsable d'exploitation décide pour chaque heure $h$ du lendemain ($J$) : **basculer sur la chaudière électrique d'appoint** ($P = 10\text{ MW}$, sous contrat indexé Spot Day-Ahead FR) ou **rester sur la chaudière gaz** (coût marginal de référence $c_{\text{gaz}} = 40\text{ €/MWh}$, fixé avec la direction des opérations).
+Chaque matin avant 9 h 00 CET ($J-1$), pour caler le programme d'appel gaz et l'exploitation avant la clôture du marché Day-Ahead (12 h 00), le responsable d'exploitation décide pour chaque heure $h$ du lendemain ($J$) : **basculer sur la chaudière électrique d'appoint** ($P = 10\text{ MW}$, couplée à un ballon tampon d'eau chaude sanitaire/réseau et sous contrat indexé Spot Day-Ahead FR) ou **rester sur la chaudière gaz**.
+
+En France, l'électricité livrée supporte des frais fixes d'acheminement et de fiscalité (accise industrielle ~20,5 à 25,8 €/MWh + TURPE HTA ~15 à 25 €/MWh, soit $c_{\text{réseau+taxes}} \approx 40\text{ €/MWh}$), du même ordre de grandeur que le coût marginal de la chaleur produite au gaz ($c_{\text{gaz}} \approx 40\text{ €/MWh}$ thermique, d'après les prix PEG/CRE 2024–2025). Les deux termes s'équilibrent : le point mort de bascule se situe donc autour de $P_{\text{Spot}} = 0\text{ €/MWh}$, et le gain ou la perte de la bascule sur une heure $h$ est directement proportionnel au prix Spot.
 
 Les deux erreurs ont des coûts asymétriques, calibrés uniquement sur l'historique 2024 :
-- **Basculer à tort** (heure finalement positive, Faux Positif) : l'électricité revient plus cher que le gaz, soit un surcoût moyen horaire $c_{\text{FP}} = P \times (\overline{P}_{\text{pos}, 2024} - c_{\text{gaz}})$ *(à calculer sur 2024, ordre de grandeur ~200 €/h)*.
-- **Rester au gaz à tort** (heure finalement négative, Faux Négatif) : on manque l'économie du gaz et la rémunération du prix négatif, soit $c_{\text{FN}} = P \times (c_{\text{gaz}} - \overline{P}_{\text{nég}, 2024})$ *(à calculer sur 2024, ordre de grandeur ~550 €/h)*.
+- **Basculer à tort** (heure finalement positive, Faux Positif) : l'électricité revient plus cher que le gaz, soit un surcoût moyen horaire $c_{\text{FP}} = P \times \overline{P}_{\text{pos}, 2024}$ *(à calculer sur 2024, ordre de grandeur ~550–600 €/h)*.
+- **Rester au gaz à tort** (heure finalement négative, Faux Négatif) : on manque l'économie liée au prix négatif, soit $c_{\text{FN}} = P \times |\overline{P}_{\text{nég}, 2024}|$ *(à calculer sur 2024, ordre de grandeur ~100 €/h)*.
 
-Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c_{\text{FP}}}{c_{\text{FP}} + c_{\text{FN}}}$, validé avec la direction des opérations.
+Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c_{\text{FP}}}{c_{\text{FP}} + c_{\text{FN}}}$ *(ordre de grandeur ~0,80–0,85)*, validé avec la direction des opérations.
 
 ## 2. La cible
 
-`negatif = 1` si le prix Day-Ahead France (zone FR) de l'heure $h$ du jour $J$ est strictement inférieur à $0\text{ €/MWh}$, et `0` sinon. Depuis le passage au pas de 15 minutes (1er octobre 2025), le prix horaire est défini comme la moyenne arithmétique de ses quatre quarts d'heure.
+`negatif = 1` si le prix Day-Ahead France (zone FR) de l'heure $h$ du jour $J$ est strictement inférieur à $0\text{ €/MWh}$, et `0` sinon. Depuis le passage au pas de 15 minutes (1er octobre 2025, EPEX SPOT / SDAC), le prix horaire est défini comme la moyenne arithmétique de ses quatre quarts d'heure.
 
 - **Horizon :** prédite à $J-1$ avant 9 h 00 CET pour les 24 heures de $J$.
-- **Connue quand :** à $J-1$ vers 13 h 00 CET, lors de la publication des résultats du couplage Day-Ahead (donc strictement après la décision).
-- **Ce que la cible ne capture pas :** l'amplitude du prix négatif ($-0,1\text{ €/MWh}$ et $-200\text{ €/MWh}$ comptent identiquement), les heures faiblement positives mais encore inférieures à $c_{\text{gaz}}$, les coûts techniques de démarrage/arrêt de la chaudière, ainsi qu'un quart d'heure négatif isolé dans une heure globalement positive.
+- **Connue quand :** à $J-1$ vers 13 h 00 CET, lors de la publication des résultats du couplage Day-Ahead (strictement après la décision).
+- **Ce que la cible ne capture pas :** l'amplitude du prix négatif ($-0,1\text{ €/MWh}$ et $-200\text{ €/MWh}$ comptent identiquement), les fluctuations du point mort réel autour de $0\text{ €/MWh}$ liées au cours du gaz (PEG) et aux plages horosaisonnières du TURPE, les contraintes physiques du ballon tampon et de démarrage/arrêt de la chaudière, ainsi qu'un quart d'heure négatif isolé dans une heure globalement positive.
 
 ## 3. La métrique
 
-- **Métrique métier (décision) :** coût attendu par jour $C(t) = c_{\text{FP}} \cdot \text{FP} + c_{\text{FN}} \cdot \text{FN}$ évalué sur la validation (2025) au seuil $t^*$ (avec étude de sensibilité à $\pm 20\,\%$ sur les coûts, et vérification en euros réels aux prix horaires observés de 2025).
-- **Seuil d'utilité :** le modèle est jugé utile s'il bat strictement la meilleure des deux références — « toujours rester au gaz » et « persistance $J-1$ » — sur le coût attendu en validation, avec un taux de bascules opérationnellement raisonnable.
-- **Métriques modèle (suivies en validation) :** PR-AUC (les heures négatives représentant ~5 % des heures, l'exactitude est écartée car « jamais négatif » atteint ~95 % sans aucun gain), Log-loss et Brier score (comparés au modèle constant $\pi(1-\pi)$), ainsi que la courbe de fiabilité pour vérifier la calibration requise par le seuil $t^*$.
+- **Métrique métier (décision) :** coût attendu par jour $C(t) = c_{\text{FP}} \cdot \text{FP} + c_{\text{FN}} \cdot \text{FN}$ évalué sur la validation (2025) au seuil $t^*$ (avec analyse de sensibilité à $\pm 20\,\%$ sur les coûts, et vérification complémentaire en euros réels aux prix horaires observés de 2025).
+- **Seuil d'utilité :** le modèle est jugé utile s'il bat strictement la meilleure des deux références — « toujours rester au gaz » et « persistance $J-1$ » — sur le coût attendu en validation, tout en conservant un taux de bascules opérationnellement réaliste.
+- **Métriques modèle (suivies en validation) :** PR-AUC (les heures négatives représentant ~4 à 6 % des heures, l'exactitude est écartée car « jamais négatif » atteint ~95 % sans aucun gain), Log-loss et Brier score (comparés au modèle constant $\pi(1-\pi)$), ainsi que la courbe de fiabilité pour vérifier la calibration requise par le seuil $t^*$.
 
 ## 4. Les garde-fous
 
-- **Aucune fuite temporelle :** chaque variable porte son horodatage de publication ; un test automatisé dans `tests/` bloque l'entraînement si une donnée publiée après 9 h 00 CET à $J-1$ entre dans le modèle. Sont notamment exclus : les prix de $J$, les réalisations consommation/production après 9 h 00 à $J-1$, ainsi que les prévisions officielles $J-1$ d'ENTSO-E publiées en fin de matinée ou à 18 h 00.
+- **Aucune fuite temporelle :** chaque variable porte son horodatage de publication ; un test automatisé dans `tests/` bloque l'entraînement si une donnée publiée après 9 h 00 CET à $J-1$ entre dans le modèle. Sont exclus : les prix de $J$, les réalisations consommation/production après 9 h 00 à $J-1$, ainsi que les prévisions officielles $J-1$ d'ENTSO-E publiées en fin de matinée ou à 18 h 00.
 - **Audit des prévisions météo et des données réseau :** utilisation exclusive des prévisions Open-Meteo *Previous Runs* dont l'heure d'initialisation (`init time`) est antérieure à 9 h 00 CET à $J-1$ (`previous_day1`, ou bascule sur `previous_day2` pour toute heure où le run est plus tardif), et des séries ODRÉ éco2mix *temps réel* (jamais les données *définitives* consolidées a posteriori).
-- **Coupe chronologique figée :** entraînement (et estimation de $c_{\text{FP}}, c_{\text{FN}}, t^*$, normalisation et calibration) sur 2024 uniquement ; validation sur 2025 ; jeu de test sur janvier–novembre 2026 scellé jusqu'à l'évaluation finale.
-- **Données personnelles et sécurité opérationnelle :** aucune donnée personnelle (séries nationales agrégées uniquement). Le modèle produit une recommandation horaire ; la validation finale reste humaine (le responsable d'exploitation peut forcer le maintien au gaz à tout moment, notamment en cas de panne de donnée ou de contrainte réseau). **Signataire :** la directrice des opérations de Calanques Chaleur, qui valide les coûts $c_{\text{FP}}, c_{\text{FN}}$ et dispose d'un droit d'arrêt immédiat.
+- **Coupe chronologique figée :** entraînement (y compris estimation de $c_{\text{FP}}, c_{\text{FN}}, t^*$, normalisation et calibration en *out-of-fold* temporel) sur 2024 uniquement ; validation sur 2025 ; jeu de test sur janvier–novembre 2026 scellé jusqu'à l'évaluation finale.
+- **Données personnelles et sécurité opérationnelle :** aucune donnée personnelle (séries nationales agrégées uniquement). Le modèle produit une recommandation horaire ; la validation finale reste humaine (le responsable d'exploitation peut forcer le maintien au gaz à tout moment en cas de donnée manquante ou de contrainte technique). **Signataire :** la directrice des opérations de Calanques Chaleur, qui valide les coûts $c_{\text{FP}}, c_{\text{FN}}$ et dispose d'un droit d'arrêt immédiat.
 
 ## 5. Les données
 
 - **Prix Day-Ahead France :** [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) (API REST gratuite, usage académique sans republication). *Plan B public :* [SMARD](https://www.smard.de/en/downloadcenter/download-market-data) (Bundesnetzagentur, zone FR, licence CC BY 4.0).
 - **Consommation et production par filière :** RTE éco2mix national temps réel via [ODRÉ](https://odre.opendatasoft.com) (Licence Ouverte Etalab 2.0), filtré avant 9 h 00 CET à $J-1$.
 - **Météo prévue la veille :** [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) (licence CC BY 4.0) : rayonnement solaire, vent à 100 m et température sur une grille représentative en France, Allemagne et Espagne.
-- **Période et volumétrie :** 1er janvier 2024 au 30 novembre 2026 (~25 500 lignes horaires normalisées en UTC), incluant plus de 1 250 heures négatives (352 en 2024, 513 en 2025, 407 au S1 2026 selon RTE).
-- **Ce qui manque :** absence d'archive *Previous Runs* sur Open-Meteo avant janvier 2024 (un seul cycle annuel complet en entraînement) ; pas d'historique détaillé des indisponibilités nucléaires publiées heure par heure avant 9 h 00 ; valeurs manquantes ponctuelles sur l'API ENTSO-E à quantifier en EDA ; évolution réglementaire du pas de marché (15 min depuis le 1er octobre 2025) nécessitant une agrégation horaire homogène.
+- **Période et volumétrie :** 1er janvier 2024 au 30 novembre 2026 (~25 500 lignes horaires normalisées en UTC), dont **352 heures négatives en 2024** et **513 en 2025** (bilans électriques RTE), le volume 2026 étant vérifié lors de l'EDA (sans lire le jeu de test pour la modélisation).
+- **Ce qui manque :** absence d'archive *Previous Runs* sur Open-Meteo avant janvier 2024 (un seul cycle annuel complet en entraînement) ; pas d'historique horodaté avant 9 h des indisponibilités nucléaires ; valeurs manquantes ponctuelles sur l'API ENTSO-E à quantifier en EDA ; transition au pas 15 minutes le 1er octobre 2025 nécessitant une agrégation horaire homogène.
 
 ## 6. Le plan
 
 - **Modèles :**
   - **Naïf :** « toujours rester au gaz » et persistance $J-1$ (basculer à l'heure $h$ si elle était négative à $J-1$, information connue depuis $J-2$ à 13 h 00).
-  - **Meilleur (Jalon 2) :** régression logistique régularisée (L2, implémentée *from scratch* puis scikit-learn), calibrée, avec seuil bayésien $t^*$ et ablation pré-enregistrée.
+  - **Meilleur (Jalon 2) :** régression logistique régularisée (L2, implémentée *from scratch* puis scikit-learn), calibrée, avec seuil bayésien $t^*$ et étude d'ablation pré-enregistrée.
   - **Lourd (Soutenance finale) :** **LightGBM** calibré (et, en extension si la complexité paie, comparaison avec un modèle séquentiel multi-horizon ou une prédiction directe du prix horaire).
 - **Jalons :**
   - **Avant le 15 déc. 2026 (Jalon 1) :** cahier des charges validé, dépôt initialisé, e-mail envoyé.
-  - **29 janv. 2027 (Jalon 2) :** pipeline reproductible (`make reproduce` + CI verte), EDA sans fuite, modèle naïf + régression logistique, note `BASELINE.md` et étude d'ablation pré-enregistrée.
+  - **29 janv. 2027 (Jalon 2) :** pipeline reproductible (`make reproduce` + CI verte), EDA sans fuite, modèle naïf + régression logistique, note `BASELINE.md` et ablation pré-enregistrée.
   - **Veille de la soutenance (11–12 fév. 2027) :** modèle lourd (LightGBM), audit final sur le jeu de test 2026 scellé, `DECISIONS.md`, `AI_APPENDIX.md` et présentation.
 - **Rôles (en rotation à chaque jalon) :**
   - Jalon 1 : *[Membre A]* Données, *[Membre B]* Modèle, *[Membre C]* Revue.
@@ -62,7 +64,7 @@ Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c
 
 ### La persona
 
-**Calanques Chaleur (équipe Data interne)** — exploitant fictif d'un réseau de chaleur urbain à Marseille disposant d'une chaufferie hybride (chaudière gaz principale + chaudière électrique d'appoint de 10 MW sous contrat indexé Spot Day-Ahead FR).
+**Calanques Chaleur (équipe Data interne)** — exploitant fictif d'un réseau de chaleur urbain à Marseille disposant d'une chaufferie hybride (chaudière gaz principale + chaudière électrique d'appoint de 10 MW avec ballon tampon, sous contrat indexé Spot Day-Ahead FR).
 - **Interlocuteur opérationnel :** le responsable d'exploitation de la chaufferie.
 - **Signataire :** la directrice des opérations (valide les coûts, le seuil $t^*$ et les garde-fous).
 
