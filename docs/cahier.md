@@ -55,10 +55,10 @@ Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c
   - **Avant le 15 déc. 2026 (Jalon 1) :** cahier des charges validé, dépôt initialisé, e-mail envoyé.
   - **29 janv. 2027 (Jalon 2) :** pipeline reproductible (`make reproduce` + CI verte), EDA sans fuite, modèle naïf + régression logistique, note `BASELINE.md` et ablation pré-enregistrée.
   - **Veille de la soutenance (11–12 fév. 2027) :** modèle lourd (LightGBM), audit final sur le jeu de test 2026 scellé, `DECISIONS.md`, `AI_APPENDIX.md` et présentation.
-- **Rôles (en rotation à chaque jalon) :**
-  - Jalon 1 : *[Membre A]* Données, *[Membre B]* Modèle, *[Membre C]* Revue.
-  - Jalon 2 : *[Membre B]* Données, *[Membre C]* Modèle, *[Membre A]* Revue.
-  - Final : *[Membre C]* Données, *[Membre A]* Modèle, *[Membre B]* Revue.
+- **Rôles (en rotation à chaque modèle) :**
+  - Naïf : Florent-> Données, Alexandre -> Modèle, Nicola -> Revue.
+  - Meilleur : Alexandre -> Données, Nicola -> Modèle, Florent-> Revue.
+  - Lourd : Nicola -> Données, Florent-> Modèle, Alexandre -> Revue.
 
 ## Qui nous sommes
 
