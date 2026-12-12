@@ -1,4 +1,14 @@
-# Score de défaut : le fil rouge du cours
+# Prix négatifs de l'électricité en France · groupe 2
+
+Prévoir, la veille avant 9 h, les heures à prix négatif du marché day-ahead français, pour que la chaufferie
+hybride de Calanques Chaleur (fictive) bascule sur sa chaudière électrique au lieu du gaz.
+
+**Équipe** : Florent Baumet, Nicola Rodrigues, Alexandre Lainé (DDEFI, option Data, Centrale Méditerranée, 2026-2027).
+**Cahier des charges** : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md).
+
+La suite de ce README décrit encore le gabarit du cours (score de défaut UCI), qui sert d'entraînement.
+
+## Le gabarit du cours : le score de défaut
 
 Prédit, pour chaque client d'une banque, la probabilité qu'il fasse défaut le mois prochain,
 pour aider un analyste crédit à décider : accorder, refuser, ou revoir à la main.
