@@ -62,11 +62,18 @@ Le seuil de décision bayésien qui minimise le coût attendu est $t^* = \frac{c
 
 ## Qui nous sommes
 
-### La persona
+### Le persona
 
-**Calanques Chaleur (équipe Data interne)** — exploitant fictif d'un réseau de chaleur urbain à Marseille disposant d'une chaufferie hybride (chaudière gaz principale + chaudière électrique d'appoint de 10 MW avec ballon tampon, sous contrat indexé Spot Day-Ahead FR).
-- **Interlocuteur opérationnel :** le responsable d'exploitation de la chaufferie.
-- **Signataire :** la directrice des opérations (valide les coûts, le seuil $t^*$ et les garde-fous).
+**L'entreprise incarnée est Calanques Chaleur (équipe Data interne)**.
+Nous incarnons l'équipe *Data & Optimisation* de Calanques Chaleur, opérateur d'un réseau de chaleur urbain à Marseille alimentant des logements collectifs, des équipements publics et des bâtiments tertiaires. Pour couvrir les besoins thermiques du réseau, l'entreprise exploite une chaufferie hybride associant une chaudière gaz principale et une chaudière électrique d'appoint de $10\text{ MW}$ couplée à un ballon tampon d'eau chaude, alimentée par un contrat d'électricité indexé sur le marché *Spot Day-Ahead* français.
+Sur le plan économique, les frais fixes d'acheminement et la fiscalité électrique (TURPE HTA + accise industrielle, $\approx 40\text{ €/MWh}$) compensent le coût marginal de la chaleur produite au gaz ($\approx 40\text{ €/MWh}$ thermique) : l'électricité ne devient donc compétitive par rapport au gaz que lorsque le prix *Spot* passe sous **$0\text{ €/MWh}$** (C'est une hypothèse forte, mais elle nous permet de nous concentrer sur notre objectif principal, prédire les moments où le prix de l'électricité sera négatif.). Longtemps cantonnée au gaz en base, Calanques Chaleur souhaite désormais exploiter la multiplication des heures à prix négatifs en France (352 h en 2024, 513 h en 2025, amplifiées par l'essor du photovoltaïque et le passage au pas 15 minutes en octobre 2025) pour réduire sa facture énergétique et ses émissions, tout en évitant le risque financier majeur d'une chauffe électrique sur une heure à prix positif.
+
+**Le client interne (interlocuteur opérationnel) — Le Responsable d'Exploitation de la Chaufferie :**
+Notre interlocuteur opérationnel est le responsable d'exploitation de la chaufferie (*Julien*), qui pilote le planning énergétique du site. Chaque matin avant **9 h 00 CET ($J-1$)**, il doit arrêter le programme prévisionnel d'appel gaz et de fonctionnement des équipements pour le lendemain, en amont de la clôture des enchères *Day-Ahead* à 12 h 00.
+Jusqu'ici, les bascules vers la chaudière électrique étaient décidées de manière empirique à partir des bulletins météo de la veille ou des prix de l'avant-veille, une méthode trop risquée au regard de la forte asymétrie entre le surcoût d'une bascule à tort ($c_{\text{FP}} \approx 550\text{–}600\text{ €/h}$) et le manque à gagner d'une occasion ratée ($c_{\text{FN}} \approx 100\text{ €/h}$). Il demande un outil de recommandation horaire fiable, automatisé et interprétable avant 9 h 00.
+
+**La signataire (gouvernance et validation) — La Directrice des Opérations :**
+Le déploiement de l'outil d'aide à la décision est validé par la directrice des opérations de Calanques Chaleur (Hélène). C'est elle qui arrête les hypothèses économiques de référence, supervise le respect des garde-fous d'exploitation (validation humaine finale et maintien au gaz par défaut en cas de donnée manquante ou d'indisponibilité technique) et dispose d'un droit d'arrêt immédiat sur le système.
 
 ### Les vraies personnes
 
